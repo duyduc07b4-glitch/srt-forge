@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import {
   parseSrt, parseVtt, stringifySrt, stringifyVtt,
   shiftCues, scaleCues, resyncParams, mergeCues, splitCues, validateCues,
-  parseTimestamp, formatSrtTimestamp,
+  parseTimestamp, parseAnchorPair, formatSrtTimestamp,
 } from './srt.js';
 
 const VERSION = '0.1.0';
@@ -90,9 +90,14 @@ function main() {
     }
     case 'resync': {
       if (!opts.from || !opts.to) fail('resync needs --from A,B and --to C,D');
-      const [fa, fb] = opts.from.split(',').map(parseTimestamp);
-      const [ta, tb] = opts.to.split(',').map(parseTimestamp);
-      const { factor, offset } = resyncParams(fa, fb, ta, tb);
+      let fa, fb, ta, tb, factor, offset;
+      try {
+        [fa, fb] = parseAnchorPair(opts.from);
+        [ta, tb] = parseAnchorPair(opts.to);
+        ({ factor, offset } = resyncParams(fa, fb, ta, tb));
+      } catch (e) {
+        fail(`resync: ${e.message}`);
+      }
       emit(scaleCues(loadCues(positional[0]), factor, offset), positional[0], opts);
       break;
     }

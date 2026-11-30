@@ -13,6 +13,26 @@ export function parseTimestamp(str) {
   throw new Error(`Invalid timestamp: ${str}`);
 }
 
+// One timestamp inside an anchor pair: full SRT/VTT form (hours present),
+// or the short VTT form MM:SS.mmm.
+const ANCHOR_TS = /\d+:\d{2}:\d{2}[.,]\d{3}|\d{2}:\d{2}\.\d{3}/g;
+
+// Parse a resync anchor pair ("--from A,B" / "--to C,D") into [msA, msB].
+// The pair is comma-separated, but an SRT timestamp contains a comma itself
+// (00:01:00,000), so the value cannot be split on commas blindly. Instead the
+// two timestamps are extracted by pattern; both the SRT comma form and the
+// VTT dot form are accepted, mixed forms too, separated by commas and/or
+// whitespace. Anything else (wrong count, leftover junk) is a clean error.
+export function parseAnchorPair(value) {
+  const s = String(value);
+  const tokens = s.match(ANCHOR_TS) || [];
+  const rest = s.replace(ANCHOR_TS, '');
+  if (tokens.length !== 2 || !/^[\s,;]*$/.test(rest)) {
+    throw new Error(`Invalid anchor pair: "${value}" (expected two timestamps, e.g. 00:01:00,000,00:40:00,000)`);
+  }
+  return tokens.map(parseTimestamp);
+}
+
 function pad(n, w = 2) { return String(n).padStart(w, '0'); }
 
 function splitMs(ms) {
