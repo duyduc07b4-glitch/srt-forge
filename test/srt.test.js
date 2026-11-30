@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {
   parseSrt, parseVtt, stringifySrt, stringifyVtt,
   shiftCues, scaleCues, resyncParams, mergeCues, splitCues, validateCues,
-  parseTimestamp, formatSrtTimestamp, formatVttTimestamp,
+  parseTimestamp, parseAnchorPair, formatSrtTimestamp, formatVttTimestamp,
 } from '../src/srt.js';
 
 const SAMPLE_SRT = `1
@@ -64,6 +64,26 @@ test('resync computes a linear map from two anchors', () => {
   assert.equal(offset, 0);
   const cues = scaleCues([{ start: 10000, end: 11000, text: 'x' }], factor, offset);
   assert.equal(cues[0].start, 12000);
+});
+
+test('parseAnchorPair accepts SRT comma-form anchors', () => {
+  assert.deepEqual(parseAnchorPair('00:01:00,000,00:40:00,000'), [60000, 2400000]);
+  assert.deepEqual(parseAnchorPair('00:01:02,500,00:40:48,000'), [62500, 2448000]);
+});
+
+test('parseAnchorPair accepts VTT dot-form anchors identically', () => {
+  assert.deepEqual(parseAnchorPair('00:01:00.000,00:40:00.000'), [60000, 2400000]);
+  assert.deepEqual(
+    parseAnchorPair('00:01:00.000,00:40:00.000'),
+    parseAnchorPair('00:01:00,000,00:40:00,000'),
+  );
+});
+
+test('parseAnchorPair rejects malformed pairs with a clean error', () => {
+  assert.throws(() => parseAnchorPair('soon,later'), /Invalid anchor pair/);
+  assert.throws(() => parseAnchorPair('00:01:00,000'), /Invalid anchor pair/);
+  assert.throws(() => parseAnchorPair('00:01:00,000,00:40:00,000,01:00:00,000'), /Invalid anchor pair/);
+  assert.throws(() => parseAnchorPair('00:01:00,000,junk'), /Invalid anchor pair/);
 });
 
 test('merge sorts by start and can offset the second file', () => {
